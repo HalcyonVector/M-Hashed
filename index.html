@@ -1,4 +1,5 @@
 <title>Ripple: Coastal Resilience Simulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121212'/%3E%3Cg transform='translate(4 4) scale(1.2)'%3E%3Crect x='1' y='2.5' width='18' height='3.2' rx='1.2' fill='%233fc6de'/%3E%3Crect x='4.5' y='8.7' width='11' height='3.2' rx='1.2' fill='%231e96ac'/%3E%3Crect x='8' y='14.9' width='4' height='2.6' rx='1' fill='%231e96ac' opacity='.6'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
@@ -398,6 +399,36 @@
     .main{ flex-direction:column; }
     .side-col{ width:auto; flex:none; border-left:none; border-top:1px solid var(--line); overflow-y:visible; }
     .map-wrap{ min-height:340px; }
+  }
+
+  /* Phones: the legend and caption sit under the map instead of over it. */
+  @media (max-width: 640px){
+    .hdr{ flex-wrap:wrap; gap:10px 14px; padding:12px 16px; }
+    .hdr-title{ flex:1 1 100%; flex-wrap:wrap; gap:8px 11px; }
+    .hdr-divider{ display:none; }
+    .hdr .tag{ flex:1 1 100%; white-space:normal; line-height:1.5; }
+    .help-badge{ min-height:36px; }
+    .onboard{ gap:14px; padding:16px 52px 16px 16px; }
+    .onboard-close{ width:40px; height:40px; right:6px; top:6px; }
+    .map-col{ padding:12px 16px; }
+    .map-wrap{ flex:none; min-height:0; }
+    svg#map{ height:auto; aspect-ratio:1000 / 640; margin-top:44px; touch-action:pan-y; }
+    svg#map:not(.zoomed) .node-label{ display:none; }
+    .hud-corner{ display:none; }
+    .link-toggle{ left:10px; top:8px; transform:none; min-height:32px; }
+    .zoom-ctl{ top:8px; right:10px; bottom:auto; flex-direction:row; }
+    .zoom-ctl button{ width:38px; height:32px; border-bottom:none; }
+    .legend, .map-caption{
+      position:static; max-width:none; border:none; border-top:1px solid var(--line);
+      border-radius:0; box-shadow:none; padding:11px 14px;
+    }
+    .legend-note{ max-width:none; }
+    .detail{ left:8px; right:8px; top:48px; width:auto; z-index:3; }
+    .detail .close{ padding:8px; right:4px; top:2px; }
+    .side-col{ padding:14px 16px 20px; }
+    .preset-btn, .tab-btn, .subtab-btn{ min-height:40px; }
+    select{ font-size:16px; }
+    .ftr{ padding:12px 16px; }
   }
 </style>
 
@@ -1021,7 +1052,28 @@
   var VB0 = {x:0, y:0, w:1000, h:640};
   var vb = {x:0, y:0, w:1000, h:640};
   var VB_MIN_W = 220, VB_MAX_W = 1150;
-  function applyVB(){ svg.setAttribute('viewBox', vb.x.toFixed(1)+' '+vb.y.toFixed(1)+' '+vb.w.toFixed(1)+' '+vb.h.toFixed(1)); }
+  function applyVB(){ svg.setAttribute('viewBox', vb.x.toFixed(1)+' '+vb.y.toFixed(1)+' '+vb.w.toFixed(1)+' '+vb.h.toFixed(1)); fitPhone(); }
+  /* On a phone the whole map is about a third of its drawn size, so pins are
+     enlarged until you zoom in, and names appear once there is room for them. */
+  var phone = window.matchMedia('(max-width: 640px)');
+  var scaled = [];
+  function fitPhone(){
+    svg.classList.toggle('zoomed', vb.w <= 520);
+    var s = phone.matches ? Math.max(1, Math.min(2, vb.w/500)) : 1;
+    scaled.forEach(function(p){
+      p.el.setAttribute('transform', 'translate('+p.x+','+p.y+') scale('+s.toFixed(2)+') translate('+(-p.x)+','+(-p.y)+')');
+    });
+  }
+  phone.addEventListener('change', fitPhone);
+  /* A fingertip is wider than a pin: take the closest place within 24px. */
+  function nearestNode(clientX, clientY){
+    var r = svg.getBoundingClientRect(), pt = svgPoint(clientX, clientY), best = null, bestD = 24/r.width*vb.w;
+    NODES.forEach(function(n){
+      var d = Math.hypot(n.x-pt.x, n.y-pt.y);
+      if(d < bestD){ bestD = d; best = n.id; }
+    });
+    return best;
+  }
   function clampVB(){
     var margin = 130;
     vb.w = Math.min(VB_MAX_W, Math.max(VB_MIN_W, vb.w));
@@ -1072,7 +1124,8 @@
     // events to the svg, so detect a real tap (no drag) manually here
     if(!mapDragged && downTarget){
       var hit = downTarget.closest ? downTarget.closest('[data-id]') : null;
-      if(hit) showDetail(hit.getAttribute('data-id'));
+      var id = hit ? hit.getAttribute('data-id') : (e.type==='pointerup' && phone.matches ? nearestNode(e.clientX, e.clientY) : null);
+      if(id) showDetail(id);
     }
     downTarget = null;
   }
@@ -1245,6 +1298,7 @@
 
     nodeLayer.appendChild(g);
     nodeEls[n.id] = shapeEl;
+    [g, ring, sring].forEach(function(p){ scaled.push({el:p, x:n.x, y:n.y}); });
 
     if(meta.label_ok){
       var ov = LABEL_OVERRIDE[n.id];
@@ -1260,6 +1314,7 @@
     g.addEventListener('click', function(){ if(mapDragged) return; showDetail(n.id); });
   }
   NODES.forEach(nodeShape);
+  fitPhone();
 
   function paintNodes(sim){
     NODES.forEach(function(n){
@@ -1403,7 +1458,7 @@
     } else if(imp.isolatedPop>0 && imp.total===0 && imp.strainedCount===0){
       headline.innerHTML = 'No building has flooded, but <span class="num">'+fmt(imp.isolatedPop)+' people</span> have no surviving road route to any hospital, cut off by flooded crossings alone.';
     } else {
-      headline.innerHTML = '<span class="num">'+imp.total+' assets failed</span> directly or by cascade, and <span class="num">'+fmt(imp.isolatedPop)+' people</span> are cut off from every hospital by road.';
+      headline.innerHTML = '<span class="num">'+imp.total+(imp.total===1?' asset':' assets')+' failed</span> directly or by cascade, and <span class="num">'+fmt(imp.isolatedPop)+' people</span> are cut off from every hospital by road.';
       if(imp.strainedCount>0){
         headline.innerHTML += ' <span class="num">'+imp.strainedCount+' surviving source'+(imp.strainedCount>1?'s are':' is')+'</span> now carrying more load than rated capacity via backup ties'+(imp.rescuedPop>0?', keeping '+fmt(imp.rescuedPop)+' people served for now':'')+'.';
       }
