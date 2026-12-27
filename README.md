@@ -61,8 +61,11 @@ Every hospital in the dataset sits at 24 to 102 metres of real elevation, safely
 ```
 Ripple/
 ├── index.html              The simulator page
-├── simulator.css           Its styles
-├── simulator.js            Nodes, edges, simulation engine and UI
+├── css/                    Its styles
+├── js/
+│   ├── network.js          Nodes and edges
+│   ├── model.js            Simulation engine
+│   └── simulator.js        Map and controls
 ├── field-guide.html         Plain-language reference for every marker, line and number in the simulator
 └── data/
     ├── PROVENANCE.md         Full accounting of what is real data versus estimated
@@ -74,7 +77,7 @@ Ripple/
     ├── coastline_projected.json
     ├── coastline_final.json
     ├── coastline_chains.json  Real coastline geometry, at each stage of extraction and projection
-    ├── coastline_js.txt       Final coastline geometry, formatted for direct use in simulator.js
+    ├── coastline_js.txt       Final coastline geometry, formatted for direct use in js/
     ├── nodes_draft.py         Script used to merge and project the node data
     └── basemap/               An earlier raster-tile basemap approach, tried and reverted (see PROVENANCE.md)
 ```
